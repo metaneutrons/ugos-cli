@@ -71,6 +71,10 @@ pub struct Container {
     pub application: String,
 }
 
+fn zero_number() -> serde_json::Number {
+    serde_json::Number::from(0)
+}
+
 /// Detailed container configuration from `GetContainerById`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,9 +95,12 @@ pub struct ContainerDetail {
     /// Container name.
     #[serde(default)]
     pub container_name: String,
-    /// CPU limit (0 = unlimited).
-    #[serde(default)]
-    pub cpu_limit: i64,
+    /// CPU limit (0 = unlimited). The live API sends an integer for limits
+    /// set in the UI but a fractional number (`0.5`) for a compose `cpus:`
+    /// value, so this keeps the JSON number as it came and sends it back
+    /// unchanged on update or clone.
+    #[serde(default = "zero_number")]
+    pub cpu_limit: serde_json::Number,
     /// Memory limit in bytes (0 = unlimited).
     #[serde(default)]
     pub mem_limit: i64,

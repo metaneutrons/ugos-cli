@@ -281,6 +281,24 @@ fn deserialize_container_detail() {
 }
 
 #[test]
+fn deserialize_container_detail_fractional_cpu_limit() {
+    // A compose `cpus: 0.5` comes back as a float, a limit set in the UI as an integer.
+    let frac: ContainerDetail =
+        serde_json::from_str(r#"{"containerName": "limited", "cpuLimit": 0.5}"#).unwrap();
+    assert_eq!(frac.cpu_limit.as_f64(), Some(0.5));
+    let int: ContainerDetail =
+        serde_json::from_str(r#"{"containerName": "limited", "cpuLimit": 50}"#).unwrap();
+    assert_eq!(int.cpu_limit.as_i64(), Some(50));
+    let none: ContainerDetail = serde_json::from_str(r#"{"containerName": "free"}"#).unwrap();
+    assert_eq!(none.cpu_limit.as_i64(), Some(0));
+    // The number goes back out as it came in, so clone and update keep the limit.
+    let out = serde_json::to_value(&frac).unwrap();
+    assert_eq!(out["cpuLimit"], serde_json::json!(0.5));
+    let out = serde_json::to_value(&int).unwrap();
+    assert_eq!(out["cpuLimit"], serde_json::json!(50));
+}
+
+#[test]
 fn deserialize_container_detail_null_lists() {
     let json = r#"{
         "containerName": "one-shot",

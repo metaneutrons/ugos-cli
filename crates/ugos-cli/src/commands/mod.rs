@@ -1227,15 +1227,16 @@ fn build_container_spec(
     let mem_limit = memory.map_or(0, |s| parse_mem_limit(s));
     #[allow(clippy::cast_possible_truncation)]
     let cpu_limit = cpus.map_or(0, |c| (*c * 100.0) as i64);
+    let no_restrictions = mem_limit == 0 && cpu_limit == 0;
 
     Ok(ugos_client::types::docker::ContainerDetail {
         image_name: image.to_owned(),
         image_version: img_ver.to_owned(),
         tag: image.to_owned(),
         container_name: name.to_owned(),
-        cpu_limit,
+        cpu_limit: cpu_limit.into(),
         mem_limit,
-        no_restrictions: mem_limit == 0 && cpu_limit == 0,
+        no_restrictions,
         network_mode: network.to_owned(),
         hardware_acceleration: false,
         gpu_ids: vec![],
