@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/metaneutrons/ugos-cli/compare/v0.27.0...v0.27.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **docker:** accept fractional cpu limits in container details ([#161](https://github.com/metaneutrons/ugos-cli/issues/161)) ([90bbd18](https://github.com/metaneutrons/ugos-cli/commit/90bbd18e53cc2c150a0dd19df7d6289aaac3abea))
+
 ## [0.27.0](https://github.com/metaneutrons/ugos-cli/compare/v0.26.0...v0.27.0) (2026-11-25)
 
 
