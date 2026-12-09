@@ -240,13 +240,12 @@ pub async fn mibs(client: &UgosClient) -> Result<Vec<String>> {
     Ok(reply
         .get("result")
         .and_then(Value::as_array)
-        .map(|list| {
+        .map_or_default(|list| {
             list.iter()
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect()
-        })
-        .unwrap_or_default())
+        }))
 }
 
 /// The UPS firmware state: version, update progress and the last failure.

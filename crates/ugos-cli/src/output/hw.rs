@@ -177,8 +177,7 @@ pub fn ups_rows(u: &Ups) -> Vec<FieldRow> {
     let info = |key: &str| {
         u.ups_info
             .get(key)
-            .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
-            .unwrap_or_default()
+            .map_or_default(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
     };
     vec![
         field("Kind", kind),

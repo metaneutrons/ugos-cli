@@ -380,13 +380,12 @@ pub async fn wallpapers(client: &UgosClient) -> Result<Vec<String>> {
     Ok(reply
         .get("list")
         .and_then(Value::as_array)
-        .map(|list| {
+        .map_or_default(|list| {
             list.iter()
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect()
-        })
-        .unwrap_or_default())
+        }))
 }
 
 /// Change the small display and read it back. The whole object goes back.

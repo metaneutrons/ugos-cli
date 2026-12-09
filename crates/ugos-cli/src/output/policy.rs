@@ -122,8 +122,7 @@ mod tests {
     fn value(rows: &[super::FieldRow], name: &str) -> String {
         rows.iter()
             .find(|r| r.field == name)
-            .map(|r| r.value.clone())
-            .unwrap_or_default()
+            .map_or_default(|r| r.value.clone())
     }
 
     #[test]
