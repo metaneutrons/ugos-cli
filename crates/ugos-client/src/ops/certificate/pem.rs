@@ -139,7 +139,7 @@ fn load_private_key(pem: &[u8]) -> Result<std::sync::Arc<dyn SigningKey>> {
         _ => return Err(invalid_input()),
     };
 
-    let provider = rustls::crypto::ring::default_provider();
+    let provider = crate::tls::provider();
     let key = provider
         .key_provider
         .load_private_key(key_der)
