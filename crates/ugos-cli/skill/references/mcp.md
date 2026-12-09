@@ -2005,6 +2005,21 @@ Switch off the second factor of an account. Refused unless force is given: ask t
 Ask the user first.
 - `target`: Target NAS name or host. Required when multiple targets are configured.
 
+## ugos_user_otp_enable
+
+Switch on a second factor for the account this server is logged in with (UGOS allows it only for the own account). The secret goes into a new file, readable by its owner only, and is never returned; the next login needs it as UGOS_OTP_SECRET, so a lost file locks the account out. Ask the user first
+
+- `secret_file` (required): A new file for the secret (`otpauth://` URI). It must not exist yet and
+is readable by its owner only. Keep it: the next login needs it as
+`UGOS_OTP_SECRET`.
+- `target`: Target NAS name or host. Required when multiple targets are configured.
+
+## ugos_user_otp_status
+
+Say whether the account this server is logged in with has a second factor (authenticator app)
+
+- `target`: Target NAS name or host. Required when multiple targets are configured.
+
 ## ugos_user_password_changed
 
 Show when an account last changed its password (Unix seconds)

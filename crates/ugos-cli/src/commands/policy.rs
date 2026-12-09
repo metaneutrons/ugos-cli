@@ -7,6 +7,7 @@ use anyhow::Result;
 use ugos_client::UgosClient;
 use ugos_client::api::syslog::SysLogApi;
 use ugos_client::api::users::UsersApi;
+use ugos_client::ops::otp::{self, OtpSetup};
 use ugos_client::ops::policy::{self, Approval, Avatar, ExpiryChange, RulesChange};
 
 use super::hw::show;
@@ -157,6 +158,45 @@ async fn wait_import(client: &UgosClient, count: usize, w: &mut impl Write) -> R
     anyhow::bail!("the import was still running after two minutes; check `user list`")
 }
 
+/// Ask for the code from an app on the terminal.
+fn ask_code(setup: &OtpSetup, w: &mut impl Write) -> Result<String> {
+    use std::io::IsTerminal as _;
+    if !std::io::stdin().is_terminal() {
+        anyhow::bail!("give --secret-file FILE, or run this in a terminal to scan the secret");
+    }
+    writeln!(w, "Add this to your authenticator app:\n  {}", setup.uri())?;
+    write!(w, "Code from the app: ")?;
+    w.flush()?;
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line)?;
+    Ok(line.trim().to_owned())
+}
+
+/// `user otp-enable`: a secret, a code, and the switch.
+async fn otp_enable(
+    client: &UgosClient,
+    secret_file: Option<&std::path::Path>,
+    w: &mut impl Write,
+) -> Result<()> {
+    if let Some(path) = secret_file {
+        otp::enable_to_file(client, path).await?;
+        writeln!(
+            w,
+            "The second factor is on. The secret is in {}; log in with it as UGOS_OTP_SECRET.",
+            path.display()
+        )?;
+        return Ok(());
+    }
+    if otp::is_enabled(client).await? {
+        anyhow::bail!("this account already has a second factor");
+    }
+    let setup = otp::begin(client).await?;
+    let code = ask_code(&setup, w)?;
+    otp::enable(client, &code).await?;
+    writeln!(w, "The second factor is on")?;
+    Ok(())
+}
+
 /// The policy subcommands of `user`. `None` when the action is not one.
 pub async fn user_policy(
     client: &UgosClient,
@@ -171,6 +211,13 @@ pub async fn user_policy(
             let user = client.user_find(account).await?;
             let when = policy::last_password_change(client, user.uid).await?;
             writeln!(w, "{}", rows::time_text(when))?;
+        }
+        UserAction::OtpStatus => {
+            let on = otp::is_enabled(client).await?;
+            writeln!(w, "{}", if on { "on" } else { "off" })?;
+        }
+        UserAction::OtpEnable { secret_file } => {
+            otp_enable(client, secret_file.as_deref(), w).await?;
         }
         UserAction::OtpDisable { account, force } => {
             let user = client.user_find(account).await?;

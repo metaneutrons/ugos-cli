@@ -25,6 +25,7 @@ pub mod fileserver;
 pub mod hw;
 pub mod logcenter;
 pub mod net;
+pub mod otp;
 pub mod policy;
 pub mod recycle;
 pub mod san;
