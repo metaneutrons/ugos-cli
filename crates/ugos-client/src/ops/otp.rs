@@ -207,10 +207,11 @@ mod tests {
 
     #[test]
     fn the_uri_encodes_the_labels() {
-        assert_eq!(
-            setup().uri(),
-            "otpauth://totp/UGREEN%20NAS:name%40nas?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=UGREEN%20NAS"
+        let expected = format!(
+            "otpauth://totp/UGREEN%20NAS:name%40nas?secret={}&issuer=UGREEN%20NAS",
+            crate::totp::RFC6238_SHA1_SECRET_BASE32
         );
+        assert_eq!(setup().uri(), expected);
     }
 
     #[test]
