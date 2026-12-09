@@ -240,10 +240,7 @@ mod tests {
     const SECRET_MARKER: &str = "SENSITIVE_PRIVATE_KEY_CONTENT";
 
     fn assert_generic_error<T>(result: Result<T>, secret: &str) {
-        let error = result
-            .err()
-            .map(|error| error.to_string())
-            .unwrap_or_default();
+        let error = result.err().map_or_default(|error| error.to_string());
         assert_eq!(error, INVALID_INPUT);
         assert!(!error.contains(secret));
     }

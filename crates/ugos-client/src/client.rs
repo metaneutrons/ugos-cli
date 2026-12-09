@@ -384,8 +384,7 @@ impl UgosClient {
         }
         tokio::net::lookup_host(authority)
             .await
-            .map(|found| found.map(|socket| socket.ip()).collect())
-            .unwrap_or_default()
+            .map_or_default(|found| found.map(|socket| socket.ip()).collect())
     }
 
     /// Seal a password the way the login does: RSA with the login key that

@@ -43,12 +43,11 @@ pub async fn bound_luns(client: &UgosClient, id: i64) -> Result<Vec<String>> {
     Ok(answer
         .get("result")
         .and_then(Value::as_array)
-        .map(|l| {
+        .map_or_default(|l| {
             l.iter()
                 .filter_map(|e| e.get("name").and_then(Value::as_str).map(str::to_owned))
                 .collect()
-        })
-        .unwrap_or_default())
+        }))
 }
 
 /// Check a list of initiator IQNs the way the web UI does, and say which

@@ -264,13 +264,12 @@ fn addresses(answer: &Value) -> Vec<String> {
     answer
         .get("result")
         .and_then(Value::as_array)
-        .map(|list| {
+        .map_or_default(|list| {
             list.iter()
                 .filter_map(|e| e.get("ipaddr").and_then(Value::as_str))
                 .map(str::to_owned)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Reset the network settings to their defaults. The NAS may get another

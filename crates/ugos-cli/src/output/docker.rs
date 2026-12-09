@@ -83,10 +83,9 @@ impl From<&ContainerView> for ContainerRow {
             memory: s
                 .filter(|s| s.status == "running")
                 .map_or_else(|| "-".to_owned(), |s| format_bytes(s.mem_usage as i64)),
-            ports: s.map(ports).unwrap_or_default(),
+            ports: s.map_or_default(ports),
             update: s
-                .map(|s| if s.img_has_update { "yes" } else { "" })
-                .unwrap_or_default()
+                .map_or_default(|s| if s.img_has_update { "yes" } else { "" })
                 .to_owned(),
         }
     }

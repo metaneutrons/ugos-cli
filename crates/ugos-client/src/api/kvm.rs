@@ -465,8 +465,7 @@ impl KvmApi for UgosClient {
             .iter()
             .filter(|v| v.vir_display_name == spec.virtual_machine_display_name)
             .max_by_key(|v| v.create_time)
-            .map(|v| v.vir_name.clone())
-            .unwrap_or_default())
+            .map_or_default(|v| v.vir_name.clone()))
     }
 
     async fn vm_update(&self, spec: &VmDetail) -> Result<()> {
@@ -920,8 +919,7 @@ fn safe_download_name(url: &str, iso_name: &str) -> String {
     let candidate = url
         .rsplit('/')
         .next()
-        .map(|n| n.split(['?', '#']).next().unwrap_or(n))
-        .unwrap_or_default();
+        .map_or_default(|n| n.split(['?', '#']).next().unwrap_or(n));
 
     let rejected = candidate.is_empty()
         || candidate == "."
