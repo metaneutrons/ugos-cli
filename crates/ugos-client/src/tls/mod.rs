@@ -288,6 +288,20 @@ impl ServerCertVerifier for LearningVerifier {
     }
 }
 
+/// The crypto provider of every connection and of the key check.
+///
+/// rustls 0.23.48 deprecates the ring provider because it offers no
+/// post-quantum key exchange. The connections here go to one NAS and are
+/// pinned to its certificate, so the exchange is the only part a future
+/// quantum computer could read back from a recording. That risk is accepted
+/// for now, because the alternative, aws-lc-rs, adds a C build to all six
+/// release targets and the Debian packages. Kept in one place so that a
+/// change of provider is one edit.
+#[allow(deprecated)]
+pub(crate) fn provider() -> CryptoProvider {
+    ring::default_provider()
+}
+
 /// Build a rustls configuration from a verifier.
 ///
 /// Restricted to TLS 1.3, the only version whose signature check can be done
@@ -297,7 +311,7 @@ impl ServerCertVerifier for LearningVerifier {
 ///
 /// Returns [`UgosError::Encryption`] if the provider rejects the version.
 fn config_with(verifier: Arc<dyn ServerCertVerifier>) -> Result<rustls::ClientConfig> {
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider()))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| UgosError::Encryption(format!("TLS 1.3 unavailable: {e}")))?
         .dangerous()
@@ -313,7 +327,7 @@ fn config_with(verifier: Arc<dyn ServerCertVerifier>) -> Result<rustls::ClientCo
 ///
 /// Returns [`UgosError::Encryption`] if the configuration cannot be built.
 pub(crate) fn client_config(policy: &TlsPolicy) -> Result<rustls::ClientConfig> {
-    let provider = Arc::new(ring::default_provider());
+    let provider = Arc::new(provider());
     match policy {
         TlsPolicy::Insecure => config_with(Arc::new(LearningVerifier {
             seen: Arc::new(Mutex::new(None)),
@@ -334,7 +348,7 @@ pub(crate) fn client_config(policy: &TlsPolicy) -> Result<rustls::ClientConfig> 
 pub fn http_client(policy: &TlsPolicy) -> Result<reqwest::Client> {
     // reqwest without a bundled provider panics when none is installed, even
     // for a preconfigured client. An Err only means one is already installed.
-    let _ = ring::default_provider().install_default();
+    let _ = provider().install_default();
     let builder = reqwest::Client::builder()
         .cookie_store(true)
         .timeout(std::time::Duration::from_secs(30));
@@ -344,7 +358,7 @@ pub fn http_client(policy: &TlsPolicy) -> Result<reqwest::Client> {
         TlsPolicy::Pinned(expected) => {
             let verifier = Arc::new(PinnedVerifier {
                 expected: *expected,
-                provider: Arc::new(ring::default_provider()),
+                provider: Arc::new(provider()),
             });
             builder.use_preconfigured_tls(config_with(verifier)?)
         }
@@ -368,7 +382,7 @@ pub async fn probe_fingerprint(host: &str, port: u16) -> Result<CertFingerprint>
     let seen = Arc::new(Mutex::new(None));
     let verifier = Arc::new(LearningVerifier {
         seen: Arc::clone(&seen),
-        provider: Arc::new(ring::default_provider()),
+        provider: Arc::new(provider()),
     });
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
