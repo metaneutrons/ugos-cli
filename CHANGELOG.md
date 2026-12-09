@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.28.0](https://github.com/metaneutrons/ugos-cli/compare/v0.27.1...v0.28.0) (2026-12-09)
+
+
+### Features
+
+* **cli:** switch on the second factor of the own account ([#171](https://github.com/metaneutrons/ugos-cli/issues/171)) ([968b473](https://github.com/metaneutrons/ugos-cli/commit/968b473a9c4007d4567600458eb3c091de8619ab))
+
+
+### Bug Fixes
+
+* **deps:** update rsa to 0.10 and drop the Marvin advisory ignore ([#169](https://github.com/metaneutrons/ugos-cli/issues/169)) ([5072d3e](https://github.com/metaneutrons/ugos-cli/commit/5072d3e2db48478903bdf984c51a2c0312b27e55))
+
 ## [0.27.1](https://github.com/metaneutrons/ugos-cli/compare/v0.27.0...v0.27.1) (2026-11-28)
 
 
