@@ -8,7 +8,7 @@
 //!    authenticator code (type 1)
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
-use rsa::{Pkcs1v15Encrypt, RsaPublicKey, pkcs1::DecodeRsaPublicKey, pkcs8::DecodePublicKey};
+use rsa::{Pkcs1v15Encrypt, PublicKey, pkcs1::DecodeRsaPublicKey, pkcs8::DecodePublicKey};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, UgosError};
@@ -148,7 +148,7 @@ pub async fn fetch_rsa_key(
     client: &reqwest::Client,
     base_url: &str,
     username: &str,
-) -> Result<RsaPublicKey> {
+) -> Result<PublicKey> {
     let url = format!("{base_url}/v1/verify/check");
     let body = serde_json::json!({"username": username});
 
@@ -174,16 +174,16 @@ pub async fn fetch_rsa_key(
 /// # Errors
 ///
 /// Returns [`UgosError::Encryption`] when the PEM cannot be parsed.
-pub fn parse_public_key(pem: &str) -> Result<RsaPublicKey> {
-    RsaPublicKey::from_pkcs1_pem(pem)
-        .or_else(|_| RsaPublicKey::from_public_key_pem(pem))
+pub fn parse_public_key(pem: &str) -> Result<PublicKey> {
+    PublicKey::from_pkcs1_pem(pem)
+        .or_else(|_| PublicKey::from_public_key_pem(pem))
         .or_else(|_| {
             // UGOS sometimes wraps SPKI DER in a "BEGIN RSA PUBLIC KEY" header.
             // Re-label and try as SPKI.
             let relabeled = pem
                 .replace("BEGIN RSA PUBLIC KEY", "BEGIN PUBLIC KEY")
                 .replace("END RSA PUBLIC KEY", "END PUBLIC KEY");
-            RsaPublicKey::from_public_key_pem(&relabeled)
+            PublicKey::from_public_key_pem(&relabeled)
         })
         .map_err(|e| UgosError::Encryption(format!("RSA key parse: {e}")))
 }
@@ -193,8 +193,8 @@ pub fn parse_public_key(pem: &str) -> Result<RsaPublicKey> {
 /// # Errors
 ///
 /// Returns [`UgosError::Encryption`] if RSA encryption fails.
-pub fn encrypt_password(key: &RsaPublicKey, password: &str) -> Result<String> {
-    let mut rng = rsa::rand_core::OsRng;
+pub fn encrypt_password(key: &PublicKey, password: &str) -> Result<String> {
+    let mut rng = getrandom::SysRng;
     let ciphertext = key
         .encrypt(&mut rng, Pkcs1v15Encrypt, password.as_bytes())
         .map_err(|e| UgosError::Encryption(format!("RSA encrypt: {e}")))?;

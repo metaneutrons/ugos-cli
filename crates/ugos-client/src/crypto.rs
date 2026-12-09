@@ -24,7 +24,7 @@ use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use md5::Md5;
-use rsa::{Pkcs1v15Encrypt, RsaPublicKey};
+use rsa::{Pkcs1v15Encrypt, PublicKey};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Result, UgosError};
@@ -49,15 +49,15 @@ impl RequestKey {
     /// # Errors
     ///
     /// Returns [`UgosError::Encryption`] if RSA encryption fails.
-    pub fn generate(public_key: &RsaPublicKey) -> Result<Self> {
+    pub fn generate(public_key: &PublicKey) -> Result<Self> {
         let mut raw = [0u8; 16];
-        rsa::rand_core::RngCore::fill_bytes(&mut rsa::rand_core::OsRng, &mut raw);
+        getrandom::fill(&mut raw).map_err(|e| UgosError::Encryption(format!("random: {e}")))?;
         let hex = hex::encode(raw);
 
         let mut key = [0u8; 32];
         key.copy_from_slice(hex.as_bytes());
 
-        let mut rng = rsa::rand_core::OsRng;
+        let mut rng = getrandom::SysRng;
         let wrapped = public_key
             .encrypt(&mut rng, Pkcs1v15Encrypt, hex.as_bytes())
             .map_err(|e| UgosError::Encryption(format!("wrapping request key: {e}")))?;
@@ -78,7 +78,7 @@ impl RequestKey {
             .map_err(|e| UgosError::Encryption(format!("AES key: {e}")))?;
 
         let mut iv = [0u8; IV_LEN];
-        rsa::rand_core::RngCore::fill_bytes(&mut rsa::rand_core::OsRng, &mut iv);
+        getrandom::fill(&mut iv).map_err(|e| UgosError::Encryption(format!("random: {e}")))?;
         let nonce = Nonce::from(iv);
 
         let sealed = cipher
@@ -138,8 +138,8 @@ impl RequestKey {
 /// # Errors
 ///
 /// Returns [`UgosError::Encryption`] if RSA encryption fails.
-pub fn rsa_seal(public_key: &RsaPublicKey, value: &str) -> Result<String> {
-    let mut rng = rsa::rand_core::OsRng;
+pub fn rsa_seal(public_key: &PublicKey, value: &str) -> Result<String> {
+    let mut rng = getrandom::SysRng;
     let sealed = public_key
         .encrypt(&mut rng, Pkcs1v15Encrypt, value.as_bytes())
         .map_err(|e| UgosError::Encryption(format!("RSA seal: {e}")))?;

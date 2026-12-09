@@ -23,7 +23,7 @@ pub struct UgosClient {
     creds: Credentials,
     session: Arc<RwLock<Session>>,
     /// Cached RSA key, fetched on first use by an encrypted request.
-    public_key: Arc<RwLock<Option<rsa::RsaPublicKey>>>,
+    public_key: Arc<RwLock<Option<rsa::PublicKey>>>,
     /// Serialises re-authentication so one expiry causes one login.
     reauth: Arc<tokio::sync::Mutex<()>>,
     /// How the certificate is checked, kept for the `WebSocket`s, which do not
@@ -614,7 +614,7 @@ impl UgosClient {
     /// It comes from the login response, not from the `verify/check`
     /// handshake — those are different keys. A session restored from an older
     /// cache has none, in which case a fresh login provides it.
-    async fn public_key(&self) -> Result<rsa::RsaPublicKey> {
+    async fn public_key(&self) -> Result<rsa::PublicKey> {
         let cached = self.public_key.read().await.clone();
         if let Some(key) = cached {
             return Ok(key);
