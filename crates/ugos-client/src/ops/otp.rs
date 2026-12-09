@@ -188,14 +188,19 @@ pub fn write_setup(path: &std::path::Path, setup: &OtpSetup) -> Result<()> {
 ///
 /// Returns [`UgosError::InvalidOtpSecret`] if the secret is no base32.
 pub fn own_code(setup: &OtpSetup) -> Result<String> {
+    code_at(setup, totp::unix_now()?)
+}
+
+/// The code for a given moment, in Unix seconds.
+fn code_at(setup: &OtpSetup, unix_time: u64) -> Result<String> {
     let parsed = totp::parse_secret(&setup.secret).map_err(UgosError::InvalidOtpSecret)?;
-    Ok(totp::code_at(&parsed, totp::unix_now()?))
+    Ok(totp::code_at(&parsed, unix_time))
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{OtpSetup, own_code, percent_encode};
+    use super::{OtpSetup, code_at, percent_encode};
 
     fn setup() -> OtpSetup {
         OtpSetup {
@@ -232,10 +237,7 @@ mod tests {
     fn the_own_code_follows_rfc_6238() {
         // RFC 6238 appendix B, SHA-1, T = 59 s: 94287082 with 8 digits, so
         // the 6 digit code is its last six digits.
-        crate::totp::force_unix_time(59);
-        let code = own_code(&setup()).unwrap();
-        crate::totp::force_unix_time(0);
-        assert_eq!(code, "287082");
+        assert_eq!(code_at(&setup(), 59).unwrap(), "287082");
     }
 
     #[test]
