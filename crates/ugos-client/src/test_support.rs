@@ -134,8 +134,7 @@ fn shared_rsa_pem() -> &'static str {
     static PEM: OnceLock<String> = OnceLock::new();
     PEM.get_or_init(|| {
         use rsa::pkcs8::EncodePublicKey;
-        use rsa::rand_core::OsRng;
-        let private = rsa::RsaPrivateKey::new(&mut OsRng, 2048).expect("rsa key");
+        let private = rsa::PrivateKey::new(&mut getrandom::SysRng, 2048).expect("rsa key");
         private
             .to_public_key()
             .to_public_key_pem(rsa::pkcs8::LineEnding::LF)

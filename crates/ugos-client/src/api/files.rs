@@ -154,7 +154,7 @@ impl FilesApi for UgosClient {
             .map_or(0, |d| d.as_secs());
 
         // Step one announces the transfer; step two repeats the same uuid.
-        let uuid = upload_uuid();
+        let uuid = upload_uuid()?;
         let form = reqwest::multipart::Form::new()
             .text("uuid", uuid.clone())
             .text("dir", remote_dir.to_owned())
@@ -205,11 +205,15 @@ impl FilesApi for UgosClient {
 /// Build the identifier the upload handshake expects.
 ///
 /// The web UI uses `<uuid>_<n>_<random>`; only uniqueness appears to matter.
-fn upload_uuid() -> String {
+///
+/// # Errors
+///
+/// Returns [`UgosError::Encryption`] if the system has no random numbers.
+fn upload_uuid() -> Result<String> {
     let mut raw = [0u8; 24];
-    rsa::rand_core::RngCore::fill_bytes(&mut rsa::rand_core::OsRng, &mut raw);
+    getrandom::fill(&mut raw).map_err(|e| UgosError::Encryption(format!("random: {e}")))?;
     let h = hex::encode(raw);
-    format!(
+    Ok(format!(
         "{}-{}-{}-{}-{}_1_{}",
         &h[0..8],
         &h[8..12],
@@ -217,5 +221,5 @@ fn upload_uuid() -> String {
         &h[16..20],
         &h[20..32],
         &h[32..]
-    )
+    ))
 }

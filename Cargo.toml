@@ -71,7 +71,12 @@ aes-gcm = "0.11"
 # Already in the tree through aes-gcm.
 aes = "0.9"
 hex = "0.4"
-rsa = "0.9"
+# Public-key encryption of the token and password with the NAS key. 0.10 fixes
+# the Marvin timing attack (GHSA-c38w-74pg-36hr). The padding scheme sits
+# behind the pkcs1v15 feature.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+# The operating system's random numbers, for the RSA padding and the IVs.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 # Hidden password prompt for `user create` and `user update`.
 rpassword = "7"
 # Raw mode and key events for `docker shell`, the same on every platform.
