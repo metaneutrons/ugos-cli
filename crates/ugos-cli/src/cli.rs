@@ -616,6 +616,21 @@ pub enum UserAction {
         /// Login name or numeric uid.
         account: String,
     },
+    /// Whether the account you are logged in with has a second factor.
+    OtpStatus,
+    /// Switch on an authenticator app for the account you are logged in with.
+    ///
+    /// UGOS only lets an account do this for itself, so log in with that
+    /// account. With `--secret-file` the secret is written there (owner only,
+    /// never overwritten) and confirmed with a code made here, so no app has to
+    /// be at hand; keep the file, because the next login needs the secret
+    /// (`UGOS_OTP_SECRET`). Without it the secret is shown on the terminal and
+    /// the code from your app is asked for.
+    OtpEnable {
+        /// Write the `otpauth://` URI with the secret to this new file.
+        #[arg(long, value_name = "FILE")]
+        secret_file: Option<std::path::PathBuf>,
+    },
     /// Switch off the second factor of an account.
     OtpDisable {
         /// Login name or numeric uid.

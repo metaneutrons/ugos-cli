@@ -20,10 +20,12 @@ fn make_server() -> UgosMcp {
 }
 
 /// Every tool the server registers.
-const EXPECTED_TOOLS: [&str; 274] = [
+const EXPECTED_TOOLS: [&str; 276] = [
     "ugos_user_password_rules",
     "ugos_user_password_expiry",
     "ugos_user_password_changed",
+    "ugos_user_otp_status",
+    "ugos_user_otp_enable",
     "ugos_user_otp_disable",
     "ugos_user_avatars",
     "ugos_user_avatar",

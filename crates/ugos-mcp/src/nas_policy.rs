@@ -14,6 +14,7 @@ use ugos_client::UgosClient;
 use ugos_client::api::syslog::SysLogApi;
 use ugos_client::api::users::UsersApi;
 use ugos_client::error::UgosError;
+use ugos_client::ops::otp;
 use ugos_client::ops::policy::{self, Approval, Avatar, ExpiryChange, RulesChange};
 
 use crate::manage::failure;
@@ -203,6 +204,34 @@ pub async fn password_changed(c: &UgosClient, p: &AccountRefParam) -> String {
 pub async fn otp_disable(c: &UgosClient, p: &AccountRefParam) -> String {
     let run = async { policy::disable_otp(c, c.user_find(&p.account).await?.uid, p.force).await };
     done(run.await, "The second factor is off")
+}
+
+/// Whether the logged-in account has a second factor.
+pub async fn otp_status(c: &UgosClient) -> String {
+    json(
+        otp::is_enabled(c)
+            .await
+            .map(|on| serde_json::json!({ "enabled": on })),
+    )
+}
+
+/// The secret file of `ugos_user_otp_enable`.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct OtpEnableParam {
+    /// A new file for the secret (`otpauth://` URI). It must not exist yet and
+    /// is readable by its owner only. Keep it: the next login needs it as
+    /// `UGOS_OTP_SECRET`.
+    pub secret_file: String,
+    /// Target NAS name or host. Required when multiple targets are configured.
+    #[serde(default)]
+    pub target: String,
+}
+
+pub async fn otp_enable(c: &UgosClient, p: &OtpEnableParam) -> String {
+    done(
+        otp::enable_to_file(c, Path::new(&p.secret_file)).await,
+        "The second factor is on. The secret is in the file",
+    )
 }
 
 pub async fn avatars(c: &UgosClient) -> String {

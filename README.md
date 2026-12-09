@@ -41,6 +41,9 @@ pass show nas/admin | ugos-cli --password-stdin vm list
 # expires. See Authentication below for what storing the secret costs.
 export UGOS_OTP_SECRET=<base32-secret-or-otpauth-uri>
 # UGOS_OTP=123456 ugos-cli info
+# Switch it on for the account you are logged in with. The secret goes into a
+# new file (owner only); keep it, the next login needs it as UGOS_OTP_SECRET.
+# ugos-cli user otp-enable --secret-file ~/.config/ugos-cli/nas.otp
 
 # List VMs
 ugos-cli vm list
@@ -599,7 +602,7 @@ notes are kept because the reasoning is easy to lose and expensive to redo.
 | **OVA** | export, parse |
 | **Log** (`log`) | system log across all modules, the transfer log, filters, time range |
 | **VM log** (`vm log`) | KVM audit log, list operators |
-| **User** | list, show, create, update (email, description, role, groups, home folder, password, disable, expiry), delete, share permissions, quota per volume, password rules and expiry, second factor off, avatars, invitations, import |
+| **User** | list, show, create, update (email, description, role, groups, home folder, password, disable, expiry), delete, share permissions, quota per volume, password rules and expiry, second factor on (own account) and off, avatars, invitations, import |
 | **Group** | list, create, edit, delete, share permissions |
 | **Host** (`info`, `overview`) | CPU cores and memory; load plus every VM at once |
 | **System** | hardware and firmware info, live CPU/memory/disk/network/fan readings, processes, services |
@@ -668,8 +671,7 @@ afford to lose before relying on them:
 - rsync start (the old password could be lost if UGOS reads an empty one
   differently), the SMB cache clear, a changed FTP port
 - per-account quotas (the NAS offers none; the unit is read from the bundle),
-  the second factor, switching invitations on or off, approving an applicant,
-  importing accounts
+  switching invitations on or off, approving an applicant, importing accounts
 - clearing the log for good (the call was run for a time before the first
   entry, which removes nothing), archiving
 - Docker: `docker updates-set --plan` (only the reminder and the time were
@@ -700,7 +702,7 @@ UGOS uses a multi-step auth flow:
 1. **RSA key exchange** — `POST /verify/check` returns an RSA public key
 2. **Password encryption** — PKCS1v1.5 padding (not OAEP)
 3. **Login** — `POST /verify/login` returns a session token + cookies, or, when the account has a second factor, `enable_otp` and no token
-4. **Authenticator code** — `POST /verify/code/login` with a type-1 (authenticator app) code. Other second factors are not supported. The request follows the web client's `twoFAVerify` shape (`trust: false`, so ugos-cli is not registered as a trusted device) and has not been confirmed against a live capture of that endpoint
+4. **Authenticator code** — `POST /verify/code/login` with a type-1 (authenticator app) code. Other second factors are not supported. The request follows the web client's `twoFAVerify` shape (`trust: false`, so ugos-cli is not registered as a trusted device) and was confirmed against a NAS on 9 December 2026
 5. **Authenticated requests** — cookies + `?token=` query parameter
 
 The client handles this automatically, including transparent re-authentication when tokens expire (UGOS error code 1024, about 25 minutes).

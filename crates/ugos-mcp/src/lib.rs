@@ -3299,6 +3299,29 @@ impl UgosMcp {
         }
     }
 
+    #[tool(
+        description = "Say whether the account this server is logged in with has a second factor (authenticator app)"
+    )]
+    async fn ugos_user_otp_status(&self, Parameters(p): Parameters<TargetOnlyParam>) -> String {
+        match self.client(&p.target).await {
+            Ok(c) => nas_policy::otp_status(c).await,
+            Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Switch on a second factor for the account this server is logged in with (UGOS allows it only for the own account). The secret goes into a new file, readable by its owner only, and is never returned; the next login needs it as UGOS_OTP_SECRET, so a lost file locks the account out. Ask the user first"
+    )]
+    async fn ugos_user_otp_enable(
+        &self,
+        Parameters(p): Parameters<nas_policy::OtpEnableParam>,
+    ) -> String {
+        match self.client(&p.target).await {
+            Ok(c) => nas_policy::otp_enable(c, &p).await,
+            Err(e) => e,
+        }
+    }
+
     #[tool(description = "List the avatars UGOS offers")]
     async fn ugos_user_avatars(&self, Parameters(p): Parameters<TargetOnlyParam>) -> String {
         match self.client(&p.target).await {

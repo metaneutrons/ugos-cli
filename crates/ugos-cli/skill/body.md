@@ -34,7 +34,7 @@ the user asked for exactly that.
 
 Everything that lists or shows (`vm list`, `docker ps`, `fs ls`, `system stat`,
 `snapshot list`, `share list`, `share acl show`, `smb status`, `ftp status`,
-`user list`, `user show`, `user permissions`, `group list`, `net list`,
+`user list`, `user show`, `user permissions`, `user otp-status`, `group list`, `net list`,
 `pool list`, `disk smart`, `hw fan show`, `time show`, `san lun list`,
 `recycle list`, `version folders`, `logcenter modules`, `update status`,
 `system about`, `log`, `docker logs`, `docker project-logs`, `docker oplog`,
@@ -63,6 +63,8 @@ Ask the user before running any command that changes or removes something:
   set a new password), and `user delete` (it deletes the home folder and the
   files in it)
 - `user permit`, `group create`, `group edit`, `group delete`, `group permit`,
+  `user otp-enable` (without the secret only an administrator gets the account
+  back in) and
   `user otp-disable`, `user invite enable`, `user invite approve`,
   `user import --commit`, `user password-expiry`
 - `smb start`, `smb set`, `smb stop`, and the same for `ftp`, `nfs`, `rsync` and

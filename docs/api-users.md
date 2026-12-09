@@ -264,7 +264,39 @@ turned on.
 ## Two-factor authentication, avatars
 
 `POST otp/disable {uid}` switches off the second factor of an account, which
-needs `--force`. It was not run: no account of the NAS tested had one.
+needs `--force`. Run on 9 December 2026 against a test account.
+
+An account switches the second factor **on** for itself only; an administrator
+cannot do it for others. The account settings app does it in three calls on the
+session's own account, plain requests work as well as the encrypted ones:
+
+1. `GET otp/generate` with the account's password sealed in `X-CurPass-Token`
+   (see `seal_password`). The answer is `{account, issuer, secret,
+   create_time, verify_time, urgent_email, status}`: `secret` is base32 (16
+   characters), `account` is `name@nas`, `issuer` is `UGREEN NAS`. Asking
+   again gives a new secret; one never confirmed is not active. `GET otp/qr`
+   serves the same secret as a PNG.
+2. `POST otp/enable {code, system, client_type, dev_name}`. `code` is the TOTP
+   code of that secret (HMAC-SHA1, 6 digits, 30 s). The web UI also sends
+   `UG-Client-Id`; the call works without it. A wrong code answers an error and
+   changes nothing.
+3. `GET otp/start` makes the second factor count from the next login. The
+   app calls it after an optional step that binds an email address for
+   recovery (`otp/mail/send`, `otp/mail/bind`), which `ugos-cli` skips.
+
+`GET otp/status` answers `{status}`, 0 without a second factor and not 0 with one.
+`POST otp/security/disable {uid}` with `X-CurPass-Token` is the own-account
+form of switching it off; `ugos-cli` does not use it, `user otp-disable` does
+the same for any account. The other `otp/*` calls (`trusted`, `force/*`,
+`cancel_new`, `is_new`, `mail`) belong to trusted devices, the mandatory
+second factor and the recovery email and are not wired.
+
+`ugos-cli user otp-enable` runs 1 to 3. With `--secret-file` the secret is
+written to a new file first (mode 0600, never over an existing file) and the
+code is made here, so nobody needs an app; without it the URI is shown on a
+terminal and the code from the app is asked for. The whole flow was run on
+9 December 2026 against a test account, which was then switched back and
+deleted. The own-account `otp/security/disable` was only seen in a capture.
 
 `user/headpic/list` lists 24 offered avatars (`01.png` to `24.png`).
 `user/change/headpic/{uid}` is multipart with `icon` (an offered name, and
