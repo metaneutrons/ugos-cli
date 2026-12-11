@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.29.0](https://github.com/metaneutrons/ugos-cli/compare/v0.28.0...v0.29.0) (2026-12-11)
+
+
+### Features
+
+* **docker:** import an image from a registry onto the NAS ([#175](https://github.com/metaneutrons/ugos-cli/issues/175)) ([5795c61](https://github.com/metaneutrons/ugos-cli/commit/5795c615ed3c6cb29b732fa6f56cd848e6e65590))
+
+
+### Bug Fixes
+
+* **docker:** delete images the way the web UI does ([#174](https://github.com/metaneutrons/ugos-cli/issues/174)) ([e99461a](https://github.com/metaneutrons/ugos-cli/commit/e99461a7569f5a7cd1875237e29109056da0fc2c))
+* **files:** upload large files in pieces ([#172](https://github.com/metaneutrons/ugos-cli/issues/172)) ([7c31db4](https://github.com/metaneutrons/ugos-cli/commit/7c31db4aa9a8d03d9f41ec28b434ae2daa7f30b3))
+
 ## [0.28.0](https://github.com/metaneutrons/ugos-cli/compare/v0.27.1...v0.28.0) (2026-12-09)
 
 
