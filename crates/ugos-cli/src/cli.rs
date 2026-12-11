@@ -1534,9 +1534,10 @@ pub enum DockerAction {
         #[arg(long, default_value = "latest")]
         tag: String,
     },
-    /// Delete an image.
+    /// Delete an image and check that it is gone.
     Rmi {
-        /// Image ID.
+        /// Image ID (full or shortened, with or without `sha256:`) or
+        /// `name:tag`.
         id: String,
     },
     /// Export an image to a NAS path.

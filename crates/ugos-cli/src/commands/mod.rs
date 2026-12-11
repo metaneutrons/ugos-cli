@@ -960,8 +960,15 @@ async fn docker(
             output::print_success(w, &format!("Pulling {image}:{tag}"), fmt)?;
         }
         DockerAction::Rmi { id } => {
-            client.docker_image_delete(id).await?;
-            output::print_success(w, &format!("Deleted image {id}"), fmt)?;
+            let image = ugos_client::ops::dockerimages::remove(client, id).await?;
+            output::print_success(
+                w,
+                &format!(
+                    "Deleted image {}:{} ({})",
+                    image.image_name, image.image_version, image.image_id
+                ),
+                fmt,
+            )?;
         }
         DockerAction::Export { id, path } => {
             client.docker_image_export(id, path).await?;
