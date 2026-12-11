@@ -82,6 +82,15 @@ calls.
   `{uuid, file_name, action_type, size, current_size, resume, dir,
   change_time, is_live_photo, first_request, begin_size}`
 
+Large files go in pieces: one `fileUploadV2` call per piece, each body a
+slice of the file, with `begin_size` the offset of the slice and
+`current_size` its length (not the running total). `size` stays the whole
+file. The web UI grows its pieces up to 50 MiB on a local network and caps
+them at 100 MiB; this client sends fixed 32 MiB pieces. A single body of the
+whole file failed for 884 MB and 1 GB (`fileUploadV2 failed`); in pieces, 100
+MiB and 1 GB uploads to kirk arrived byte-identical (2026-12-11, sha256
+compared on the NAS).
+
 The `uuid` must match step one. Inside `ug-param`, **`dir` is URL-encoded**,
 unlike in step one. Without this header the call fails with a bare
 `parameter error`.
