@@ -330,6 +330,8 @@ impl DockerApi for UgosClient {
     }
 
     async fn docker_image_delete(&self, id: &str) -> Result<()> {
+        // UGOS answers success to this and keeps the image; use
+        // `ops::dockerimages::remove`, which goes through BatchDeleteImage.
         let body = serde_json::json!({"id": id});
         let _: serde_json::Value = self.post("docker/image/DeleteImage", &body).await?;
         Ok(())

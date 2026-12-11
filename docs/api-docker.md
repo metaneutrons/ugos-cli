@@ -413,7 +413,8 @@ pty gives them.
 
 ### DeleteImage
 - **Method**: POST
-- **Body**: `{id: "<imageId>"}` (likely)
+- **Body**: `{id: "<imageId>"}` answers success and keeps the image (kirk,
+  2026-12-11). The web app does not call it; use `BatchDeleteImage`.
 
 ### ForceDelete
 - **Method**: GET
@@ -421,7 +422,13 @@ pty gives them.
 
 ### BatchDeleteImage
 - **Method**: POST
-- **Body**: `{ids: ["<id1>", "<id2>"]}` (likely)
+- **Body**: `{imageIds: [{id, status, imageName, imageVersion}, ...]}`, the fields
+  as `ShowLocalImage` lists them. This is what the web app sends when deleting.
+  `docker rmi` reads the list back afterwards, because an image a container
+  uses stays.
+
+### ForceDelete
+- The web app offers it only in a second confirmation, for an image in use.
 
 ### ImageExport
 - **Method**: POST
