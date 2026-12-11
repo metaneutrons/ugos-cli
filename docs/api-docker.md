@@ -447,6 +447,23 @@ pty gives them.
 - **Method**: POST
 - **Body**: Multiple paths load spec
 
+### Images from a registry with a host in the name
+
+UGOS refuses to pull a reference such as `ghcr.io/owner/app:1.0` ("image name
+contains special characters"), and switching the registry source did not help
+on a UGOS 1.x NAS even for public images. `ugos-cli docker import` works around
+it without any UGOS change: the client fetches the image from the registry
+(anonymous Bearer token from the `WWW-Authenticate` challenge, or a login),
+picks the manifest for `--platform` from an index, checks every blob against
+its sha256 digest and size, and writes the archive format `docker save`
+produces (`manifest.json` with `Config`, `RepoTags`, `Layers`, one file per
+blob). The archive is uploaded in pieces with `fileUploadV2`, loaded with
+`LoadPath`, and deleted again. `LoadPath` answers before the image is listed,
+so the client polls `docker/image/ShowLocalImage` until an image with the
+configuration digest as its ID and the requested tag appears. The NAS runs the
+classic overlay2 store, which uses the configuration digest as the image ID;
+the manifest digest is accepted too, for a containerd store.
+
 ### DeleteFailInfo
 - **Method**: POST
 - **Body**: Fail info spec

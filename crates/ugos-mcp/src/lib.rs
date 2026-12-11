@@ -432,6 +432,23 @@ struct ImageLoadParam {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct ImageImportParam {
+    /// Image reference, for example `ghcr.io/owner/app:1.0`. Public images
+    /// only; a private image needs the CLI with `--registry-user`.
+    image: String,
+    /// Platform to take from a multi-platform image, `linux/amd64` if empty.
+    #[serde(default)]
+    platform: String,
+    /// Directory on the NAS for the archive while it loads,
+    /// `/volume1/docker` if empty.
+    #[serde(default)]
+    dir: String,
+    /// Target NAS.
+    #[serde(default)]
+    target: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 struct MirrorAddParam {
     /// Display name.
     alias: String,
@@ -1342,6 +1359,38 @@ impl UgosMcp {
                 Err(e) => format!("error: {e}"),
             },
             Err(e) => e,
+        }
+    }
+
+    #[tool(
+        description = "Copy an image from a registry onto the NAS and load it. UGOS cannot pull \
+                       names with a registry host such as ghcr.io; this fetches the image, checks \
+                       every layer's digest, uploads it as an archive, loads it and deletes the \
+                       archive. Nothing is copied when the NAS already has the image."
+    )]
+    async fn ugos_docker_import(&self, Parameters(p): Parameters<ImageImportParam>) -> String {
+        let c = match self.client(&p.target).await {
+            Ok(c) => c,
+            Err(e) => return e,
+        };
+        let or = |v: &str, d: &str| {
+            if v.is_empty() {
+                d.to_owned()
+            } else {
+                v.to_owned()
+            }
+        };
+        let request = ugos_client::ops::dockerimport::ImportRequest {
+            image: p.image,
+            platform: or(&p.platform, "linux/amd64"),
+            nas_dir: or(&p.dir, "/volume1/docker"),
+            keep: false,
+            login: None,
+            wait: std::time::Duration::from_secs(600),
+        };
+        match ugos_client::ops::dockerimport::import(c, &request, &|_, _, _| {}).await {
+            Ok(r) => serde_json::to_string(&r).unwrap_or_else(|e| format!("error: {e}")),
+            Err(e) => format!("error: {e}"),
         }
     }
 

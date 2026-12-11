@@ -135,6 +135,10 @@ The rules above hold for the tools as they do for the CLI.
   user when the compose file has no `networks:` block. Pin the subnet in the
   compose file to a range the user confirms is unused, and check `docker
   network-ls` again after the project started.
+- UGOS cannot pull an image whose name has a registry host (`ghcr.io/…`,
+  `quay.io/…`). Use `docker import <ref>` instead of `docker pull`: it fetches
+  the image locally, uploads and loads it and deletes the archive. It loads an
+  image onto the NAS, so it needs the same confirmation as `docker pull`.
 - UGOS often answers success to a change and keeps the old value. `share
   update`, `share acl set`, `user create` and `user update` read the result back
   and fail with what was not applied. Treat that as the answer: do not retry the

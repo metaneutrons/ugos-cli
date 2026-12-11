@@ -1556,6 +1556,38 @@ pub enum DockerAction {
         /// Path to image file on the NAS.
         path: String,
     },
+    /// Copy an image from a registry onto the NAS and load it.
+    ///
+    /// UGOS refuses to pull a name with a registry host such as
+    /// `ghcr.io/owner/app`. This fetches the image here, checks every layer
+    /// against its digest, uploads it as an archive, loads it and deletes the
+    /// archive again. Nothing is copied when the NAS already has the image.
+    ///
+    /// A private image needs `--registry-user` and the password or token in
+    /// `UGOS_REGISTRY_PASSWORD` or on stdin.
+    Import {
+        /// Image reference, for example `ghcr.io/owner/app:1.0`.
+        image: String,
+        /// Platform to take from a multi-platform image.
+        #[arg(long, default_value = "linux/amd64")]
+        platform: String,
+        /// Directory on the NAS for the archive while UGOS loads it.
+        #[arg(long, default_value = "/volume1/docker")]
+        dir: String,
+        /// Keep the archive on the NAS after loading.
+        #[arg(long)]
+        keep: bool,
+        /// Seconds to wait for UGOS to list the image after loading.
+        #[arg(long, default_value = "600")]
+        wait: u64,
+        /// Registry user name for a private image.
+        #[arg(long)]
+        registry_user: Option<String>,
+        /// Read the registry password from stdin instead of
+        /// `UGOS_REGISTRY_PASSWORD`.
+        #[arg(long, requires = "registry_user")]
+        registry_password_stdin: bool,
+    },
     /// List registry mirror sources.
     Mirrors,
     /// Add a registry mirror source.
@@ -1839,6 +1871,10 @@ impl Cli {
                 Resource::Docker {
                     action:
                         DockerAction::MirrorAdd {
+                            registry_password_stdin,
+                            ..
+                        }
+                        | DockerAction::Import {
                             registry_password_stdin,
                             ..
                         },
