@@ -41,6 +41,42 @@ pub trait FilesApi {
         local: &std::path::Path,
         remote_dir: &str,
     ) -> impl Future<Output = Result<String>> + Send;
+
+    /// Upload a local file like [`FilesApi::fs_upload`], reporting progress.
+    ///
+    /// The file goes in pieces of [`UPLOAD_PIECE`] bytes, so memory stays flat
+    /// whatever its size. `progress` is called after each piece with the bytes
+    /// sent so far and the total.
+    fn fs_upload_with_progress(
+        &self,
+        local: &std::path::Path,
+        remote_dir: &str,
+        progress: &(dyn Fn(u64, u64) + Send + Sync),
+    ) -> impl Future<Output = Result<String>> + Send;
+}
+
+/// Largest piece of a file sent in one request.
+///
+/// The web UI grows its pieces up to 50 MiB on a local network and never
+/// beyond 100 MiB. A fixed 32 MiB stays under both and keeps the memory of a
+/// large upload bounded. Sending the whole file in one body failed for an
+/// 884 MB archive (`fileUploadV2 failed`).
+pub const UPLOAD_PIECE: u64 = 32 * 1024 * 1024;
+
+/// Split `size` bytes into `(begin, length)` pieces of at most `piece` bytes.
+///
+/// An empty file is one empty piece: the server still has to create it.
+#[must_use]
+pub fn upload_pieces(size: u64, piece: u64) -> Vec<(u64, u64)> {
+    if size == 0 || piece == 0 {
+        return vec![(0, size)];
+    }
+    (0..size.div_ceil(piece))
+        .map(|i| {
+            let begin = i * piece;
+            (begin, piece.min(size - begin))
+        })
+        .collect()
 }
 
 impl FilesApi for UgosClient {
@@ -139,6 +175,18 @@ impl FilesApi for UgosClient {
     }
 
     async fn fs_upload(&self, local: &std::path::Path, remote_dir: &str) -> Result<String> {
+        self.fs_upload_with_progress(local, remote_dir, &|_, _| {})
+            .await
+    }
+
+    async fn fs_upload_with_progress(
+        &self,
+        local: &std::path::Path,
+        remote_dir: &str,
+        progress: &(dyn Fn(u64, u64) + Send + Sync),
+    ) -> Result<String> {
+        use std::io::Read;
+
         let name = local
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -171,29 +219,42 @@ impl FilesApi for UgosClient {
         let _ = announced
             .map_err(|e| UgosError::OperationFailed(format!("upload handshake rejected: {e}")))?;
 
-        // Step two sends the bytes, with the same metadata repeated in a
-        // `ug-param` header. `dir` is URL-encoded in there, unlike in step one.
-        let bytes = std::fs::read(local)
+        // Step two sends the bytes piece by piece, with the metadata repeated
+        // in a `ug-param` header. `begin_size` is where the piece starts and
+        // `current_size` its length, as in the web UI. `dir` is URL-encoded in
+        // there, unlike in step one.
+        let mut file = std::fs::File::open(local)
             .map_err(|e| UgosError::io(format!("reading '{}'", local.display()), e))?;
-        let ug_param = serde_json::json!({
-            "uuid": uuid,
-            "file_name": name,
-            "action_type": 0,
-            "size": size,
-            "current_size": size,
-            "resume": true,
-            "dir": crate::crypto::urlencode_component(remote_dir),
-            "change_time": mtime,
-            "is_live_photo": false,
-            "first_request": false,
-            "begin_size": 0,
-        });
-        let sent: Result<serde_json::Value> = self
-            .post_bytes("filemgr/fileUploadV2", bytes, &name, &ug_param)
-            .await;
-        let placed = sent.map_err(|e| {
-            UgosError::OperationFailed(format!("sending file contents failed: {e}"))
-        })?;
+        let mut placed = serde_json::Value::Null;
+        for (begin, length) in upload_pieces(size, UPLOAD_PIECE) {
+            let capacity = usize::try_from(length)
+                .map_err(|_| UgosError::Encryption("piece too large for memory".to_owned()))?;
+            let mut bytes = vec![0u8; capacity];
+            file.read_exact(&mut bytes)
+                .map_err(|e| UgosError::io(format!("reading '{}'", local.display()), e))?;
+            let ug_param = serde_json::json!({
+                "uuid": uuid,
+                "file_name": name,
+                "action_type": 0,
+                "size": size,
+                "current_size": length,
+                "resume": true,
+                "dir": crate::crypto::urlencode_component(remote_dir),
+                "change_time": mtime,
+                "is_live_photo": false,
+                "first_request": false,
+                "begin_size": begin,
+            });
+            let sent: Result<serde_json::Value> = self
+                .post_bytes("filemgr/fileUploadV2", bytes, &name, &ug_param)
+                .await;
+            placed = sent.map_err(|e| {
+                UgosError::OperationFailed(format!(
+                    "sending file contents failed at byte {begin} of {size}: {e}"
+                ))
+            })?;
+            progress(begin + length, size);
+        }
 
         Ok(placed
             .get("result")
@@ -222,4 +283,30 @@ fn upload_uuid() -> Result<String> {
         &h[20..32],
         &h[32..]
     ))
+}
+
+#[cfg(test)]
+mod piece_tests {
+    use super::upload_pieces;
+
+    #[test]
+    fn pieces_cover_the_file_without_gaps() {
+        assert_eq!(upload_pieces(10, 4), vec![(0, 4), (4, 4), (8, 2)]);
+        assert_eq!(upload_pieces(8, 4), vec![(0, 4), (4, 4)]);
+        assert_eq!(upload_pieces(3, 4), vec![(0, 3)]);
+    }
+
+    #[test]
+    fn an_empty_file_is_one_empty_piece() {
+        assert_eq!(upload_pieces(0, 4), vec![(0, 0)]);
+    }
+
+    #[test]
+    fn a_large_file_sums_to_its_size() {
+        let size = 927_461_888;
+        let pieces = upload_pieces(size, super::UPLOAD_PIECE);
+        assert_eq!(pieces.len(), 28);
+        assert_eq!(pieces.iter().map(|p| p.1).sum::<u64>(), size);
+        assert!(pieces.windows(2).all(|w| w[0].0 + w[0].1 == w[1].0));
+    }
 }

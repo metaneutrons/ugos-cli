@@ -244,9 +244,25 @@ async fn fs(
             output::print_success(w, &format!("Wrote {dest} ({bytes} bytes)"), fmt)?;
         }
         FsAction::Put { local, remote_dir } => {
+            let quiet = matches!(fmt, OutputFormat::Json);
+            let progress = move |sent: u64, total: u64| {
+                if !quiet {
+                    let mut err = std::io::stderr();
+                    let _ = write!(
+                        err,
+                        "\rsent {} of {} MiB",
+                        sent / 1_048_576,
+                        total / 1_048_576
+                    );
+                    let _ = err.flush();
+                }
+            };
             let placed = client
-                .fs_upload(std::path::Path::new(local), remote_dir)
+                .fs_upload_with_progress(std::path::Path::new(local), remote_dir, &progress)
                 .await?;
+            if !quiet {
+                let _ = writeln!(std::io::stderr());
+            }
             output::print_success(w, &format!("Uploaded to {placed}"), fmt)?;
         }
         FsAction::Mv { path, new_name } => {
