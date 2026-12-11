@@ -32,6 +32,7 @@ pub mod client;
 pub mod crypto;
 pub mod error;
 pub mod ops;
+pub mod registry;
 pub mod tls;
 mod totp;
 pub mod types;

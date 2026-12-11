@@ -967,7 +967,9 @@ fn new_private_dir(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-fn create_scratch_file(file_name: &str) -> Result<(std::path::PathBuf, std::path::PathBuf)> {
+pub(crate) fn create_scratch_file(
+    file_name: &str,
+) -> Result<(std::path::PathBuf, std::path::PathBuf)> {
     use std::sync::atomic::{AtomicU64, Ordering};
     // The clock alone is not enough: two calls can land in the same tick, and
     // create_dir then fails on the second. A counter makes the name unique

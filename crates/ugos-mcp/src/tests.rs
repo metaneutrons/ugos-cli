@@ -20,7 +20,7 @@ fn make_server() -> UgosMcp {
 }
 
 /// Every tool the server registers.
-const EXPECTED_TOOLS: [&str; 276] = [
+const EXPECTED_TOOLS: [&str; 277] = [
     "ugos_user_password_rules",
     "ugos_user_password_expiry",
     "ugos_user_password_changed",
@@ -246,6 +246,7 @@ const EXPECTED_TOOLS: [&str; 276] = [
     "ugos_docker_image_export",
     "ugos_docker_image_load_url",
     "ugos_docker_image_load_path",
+    "ugos_docker_import",
     "ugos_docker_mirrors",
     "ugos_docker_mirror_add",
     "ugos_docker_mirror_delete",

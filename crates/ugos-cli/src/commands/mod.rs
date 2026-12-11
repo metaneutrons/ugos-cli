@@ -34,6 +34,7 @@ use ugos_client::api::kvm::KvmApi;
 use ugos_client::api::snapshot::SnapshotApi;
 use ugos_client::api::syslog::{LogFilter, SysLogApi};
 use ugos_client::api::system::SystemApi;
+use ugos_client::ops::dockerimport::Stage;
 use ugos_client::ops::dockerview;
 use ugos_client::ops::fileserver::Service;
 use ugos_client::ops::hw::parse::unix_utc;
@@ -980,27 +981,85 @@ async fn docker(
             let rows: Vec<output::MirrorRow> = mirrors.iter().map(Into::into).collect();
             output::print_list(w, &rows, fmt)?;
         }
+        DockerAction::Import {
+            image,
+            platform,
+            dir,
+            keep,
+            wait,
+            registry_user,
+            registry_password_stdin,
+        } => {
+            let login =
+                registry_login(registry_user.as_deref(), *registry_password_stdin)?.map(|c| {
+                    ugos_client::registry::RegistryLogin {
+                        user: c.user_name,
+                        password: c.password,
+                    }
+                });
+            let request = ugos_client::ops::dockerimport::ImportRequest {
+                image: image.clone(),
+                platform: platform.clone(),
+                nas_dir: dir.clone(),
+                keep: *keep,
+                login,
+                wait: std::time::Duration::from_secs(*wait),
+            };
+            let quiet = matches!(fmt, OutputFormat::Json);
+            let progress = move |stage: Stage, done: u64, total: u64| {
+                if quiet {
+                    return;
+                }
+                let mut err = std::io::stderr();
+                let _ = match stage {
+                    Stage::Fetch => write!(
+                        err,
+                        "\rfetched {} of {} MiB  ",
+                        done / 1_048_576,
+                        total / 1_048_576
+                    ),
+                    Stage::Upload => write!(
+                        err,
+                        "\ruploaded {} of {} MiB ",
+                        done / 1_048_576,
+                        total / 1_048_576
+                    ),
+                    Stage::Load => write!(err, "\rloading, {done} of at most {total} s   "),
+                };
+                let _ = err.flush();
+            };
+            let report = ugos_client::ops::dockerimport::import(client, &request, &progress).await;
+            if !quiet {
+                let _ = writeln!(std::io::stderr());
+            }
+            let report = report?;
+            if matches!(fmt, OutputFormat::Json) {
+                output::print_json(w, &report)?;
+            } else {
+                let name = report.tag.as_deref().unwrap_or(&report.image_id);
+                let message = if report.already_present {
+                    format!("{name} ({}) is already on the NAS", report.platform)
+                } else {
+                    let kept = report
+                        .kept_archive
+                        .as_deref()
+                        .map_or_else(String::new, |p| format!(", archive kept at {p}"));
+                    format!(
+                        "Imported {name} ({}, {} MiB){kept}",
+                        report.platform,
+                        report.archive_bytes / 1_048_576
+                    )
+                };
+                output::print_success(w, &message, fmt)?;
+            }
+        }
         DockerAction::MirrorAdd {
             alias,
             address,
             registry_user,
             registry_password_stdin,
         } => {
-            let credentials = match registry_user {
-                Some(user) => {
-                    let password = if *registry_password_stdin {
-                        let mut line = String::new();
-                        let _ = std::io::stdin()
-                            .read_line(&mut line)
-                            .context("reading the registry password from stdin")?;
-                        Some(line)
-                    } else {
-                        std::env::var("UGOS_REGISTRY_PASSWORD").ok()
-                    };
-                    Some(registry_credentials(user, password)?)
-                }
-                None => None,
-            };
+            let credentials = registry_login(registry_user.as_deref(), *registry_password_stdin)?;
             client
                 .mirror_add(alias, address, credentials.as_ref())
                 .await?;
@@ -1282,6 +1341,24 @@ fn default_iso_name(source: &str) -> String {
 /// Build the registry login for `mirror-add`. The password arrives from the
 /// environment or stdin; a trailing newline is dropped and an empty value is
 /// refused rather than stored.
+/// The registry login from `--registry-user` and the password source, if a
+/// user was given.
+fn registry_login(user: Option<&str>, from_stdin: bool) -> Result<Option<RegistryCredentials>> {
+    let Some(user) = user else {
+        return Ok(None);
+    };
+    let password = if from_stdin {
+        let mut line = String::new();
+        let _ = std::io::stdin()
+            .read_line(&mut line)
+            .context("reading the registry password from stdin")?;
+        Some(line)
+    } else {
+        std::env::var("UGOS_REGISTRY_PASSWORD").ok()
+    };
+    Ok(Some(registry_credentials(user, password)?))
+}
+
 fn registry_credentials(user: &str, password: Option<String>) -> Result<RegistryCredentials> {
     let password = password
         .map(|value| value.trim_end_matches(['\r', '\n']).to_owned())

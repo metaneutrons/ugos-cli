@@ -155,6 +155,17 @@ List local Docker images with size and the names of the containers that use each
 
 - `target`: Target NAS name or host. Required when multiple targets are configured.
 
+## ugos_docker_import
+
+Copy an image from a registry onto the NAS and load it. UGOS cannot pull names with a registry host such as ghcr.io; this fetches the image, checks every layer's digest, uploads it as an archive, loads it and deletes the archive. Nothing is copied when the NAS already has the image.
+
+- `dir`: Directory on the NAS for the archive while it loads,
+`/volume1/docker` if empty.
+- `image` (required): Image reference, for example `ghcr.io/owner/app:1.0`. Public images
+only; a private image needs the CLI with `--registry-user`.
+- `platform`: Platform to take from a multi-platform image, `linux/amd64` if empty.
+- `target`: Target NAS.
+
 ## ugos_docker_logs
 
 Get the last lines of a Docker container's log (what the container wrote). UGOS cuts the log at its own limit, `cut_by_ugos` says so
