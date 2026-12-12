@@ -396,14 +396,32 @@ jobs:
       - name: One SBOM and signature bundle per payload
         run: |
           set -euo pipefail
+          # Rekor answers HTTP 500 now and then, and cosign gives up after
+          # two quick tries. On 2026-12-11 that stopped four runs of one
+          # release in a row, each time at a different file. Five attempts
+          # with growing pauses ride that out; the last failure still fails
+          # the job, so nothing goes out unsigned.
+          sign() {
+            local attempt
+            for attempt in 1 2 3 4 5; do
+              if cosign sign-blob --yes --bundle "$2" "$1"; then
+                return 0
+              fi
+              if [[ "$attempt" == 5 ]]; then
+                echo "::error::UG7205 signing $1 failed five times"
+                return 1
+              fi
+              echo "::warning::signing $1 failed (attempt $attempt), retrying in $((attempt * 20)) s"
+              sleep $((attempt * 20))
+            done
+          }
           for payload in ./payload/*; do
             name=$(basename "$payload")
             # The full name stays, even where it already carries .tar.gz or
             # .deb: otherwise the archive and the package of the same
             # architecture would collide in one file.
             syft scan "file:${payload}" -o "spdx-json=./payload/${name}.spdx.json" -q
-            cosign sign-blob --yes \
-              --bundle "./payload/${name}.sigstore.json" "$payload"
+            sign "$payload" "./payload/${name}.sigstore.json"
             echo "  signiert $name"
           done
       - name: Attest every payload
@@ -627,9 +645,28 @@ jobs:
       - name: Sign the metadata
         run: |
           set -euo pipefail
+          # Rekor answers HTTP 500 now and then, and cosign gives up after
+          # two quick tries. On 2026-12-11 that stopped four runs of one
+          # release in a row, each time at a different file. Five attempts
+          # with growing pauses ride that out; the last failure still fails
+          # the job, so nothing goes out unsigned.
+          sign() {
+            local attempt
+            for attempt in 1 2 3 4 5; do
+              if cosign sign-blob --yes --bundle "$2" "$1"; then
+                return 0
+              fi
+              if [[ "$attempt" == 5 ]]; then
+                echo "::error::UG7205 signing $1 failed five times"
+                return 1
+              fi
+              echo "::warning::signing $1 failed (attempt $attempt), retrying in $((attempt * 20)) s"
+              sleep $((attempt * 20))
+            done
+          }
           for file in ./meta/ugos-cli.rb ./meta/PKGBUILD ./meta/ugos-cli.SRCINFO; do
             name=$(basename "$file")
-            cosign sign-blob --yes --bundle "./meta/${name}.sigstore.json" "$file"
+            sign "$file" "./meta/${name}.sigstore.json"
             echo "  signiert $name"
           done
       - name: Attest the metadata
