@@ -163,7 +163,9 @@ fn serve(
         let Some(request) = read_request(&mut stream) else {
             continue;
         };
+        // Recorded before the answer: the test may look as soon as it has it.
         if script.expire_once && !expired && is_api(&request.path) {
+            record(log, &request);
             if let Some(instant) = script.advance_clock_to {
                 totp::force_unix_time(instant);
             }
@@ -173,12 +175,11 @@ fn serve(
                 "",
                 &envelope(1024, "login expired", &serde_json::json!({})),
             );
-            record(log, &request);
             continue;
         }
         let (extra, body) = reply(&request.path, script, rsa_pem, &mut codes);
-        let _ = write_json(&mut stream, &extra, &body);
         record(log, &request);
+        let _ = write_json(&mut stream, &extra, &body);
     }
 }
 
