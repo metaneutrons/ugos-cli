@@ -23,11 +23,14 @@ async fn main() -> Result<()> {
     let server = ugos_mcp::UgosMcp::new(targets);
 
     let transport = rmcp::transport::stdio();
-    let service = server
+    let reason = server
         .serve(transport)
         .await
-        .context("MCP server failed to start")?;
-    let _quit = service.waiting().await.context("MCP server error")?;
+        .context("MCP server failed to start")?
+        .waiting()
+        .await
+        .context("MCP server error")?;
+    tracing::info!("MCP server stopped: {reason:?}");
 
     Ok(())
 }
