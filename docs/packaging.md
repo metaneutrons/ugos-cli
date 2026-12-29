@@ -2,14 +2,14 @@
 
 `ugos-cli` is published through several channels, all built from the same
 release archives and verified after publication rather than assumed to have
-worked. Two of them are live today.
+worked.
 
 | Channel | Artefact | State | Verified by |
 |---------|----------|-------|-------------|
 | GitHub release | `.tar.gz`, `.zip`, `.deb` | live | the build matrix itself |
 | Homebrew | formula in `metaneutrons/homebrew-tap` | live | pull request, tap qualification, re-read after merge |
-| APT | signed repository under `deb.metaneutrons.cc` | waiting on a token | the archive verifies our attestation, we compare the published `.deb` against the release asset |
-| AUR | `ugos-cli-bin` | package does not exist | package built and compared against the release archive |
+| APT | signed repository under `deb.metaneutrons.cc` | live | the archive verifies our attestation, we compare the published `.deb` against the release asset |
+| AUR | `ugos-cli-bin` | live | package built and compared against the release archive, both files re-read after the push |
 
 The APT channel is served by `metaneutrons/release-hub`, the central repository
 that renders and signs `deb.metaneutrons.cc`. This repository holds no signing
@@ -30,8 +30,10 @@ subkey; the certify-only primary key stays offline.
 # Homebrew (macOS, Linux)
 brew install metaneutrons/tap/ugos-cli
 
-# Debian, Ubuntu: the .deb from the release, until the APT repository serves
-sudo apt install ./ugos-cli_<version>_amd64.deb
+# Debian, Ubuntu: from deb.metaneutrons.cc, set up as described in the README
+sudo apt install ugos-cli
+
+# Arch Linux: ugos-cli-bin from the AUR
 ```
 
 ## How the release runs
@@ -71,6 +73,23 @@ precondition of the next:
 That order is the point: a channel that fails leaves a prerelease behind that
 nobody installs, instead of a half-published stable release.
 
+### Homebrew and AUR through the release hub
+
+Two repository variables decide, per channel, who writes to it:
+
+| Variable | Set to `release-hub` | Unset |
+|----------|----------------------|-------|
+| `HOMEBREW_PUBLISHER` | `metaneutrons/release-hub` publishes the formula | `update-homebrew` does |
+| `AUR_PUBLISHER` | `metaneutrons/release-hub` publishes the package | `publish-aur` does |
+
+With the hub, the order changes: the release becomes `latest` first, then
+`request-hub` asks for the channels and waits until each one serves exactly the
+attested files. The hub accepts only a published stable release. A channel that
+fails then keeps its previous version, and the request can be repeated in
+`release-hub` without a new release. The Arch package is still built and
+compared here before `promote`, so a package that does not build stops the
+release. Deleting a variable returns that channel to the old way.
+
 ### What a release carries
 
 Per payload the payload itself, `<payload>.spdx.json` and
@@ -106,16 +125,16 @@ immediately before use which is revoked when the job ends.
 
 | Name | Channel | Notes |
 |------|---------|-------|
-| `HOMEBREW_APP_PRIVATE_KEY` | Homebrew | private key of an App installed only on `metaneutrons/homebrew-tap` |
-| `ARCHIVE_DISPATCH_PRIVATE_KEY` | APT | private key of an App installed only on `metaneutrons/release-hub`, with Actions write and Contents read |
-| `AUR_SSH_PRIVATE_KEY` | AUR | key registered with the AUR account |
+| `HOMEBREW_APP_PRIVATE_KEY` | Homebrew | private key of an App installed only on `metaneutrons/homebrew-tap`; unused with `HOMEBREW_PUBLISHER=release-hub` |
+| `ARCHIVE_DISPATCH_PRIVATE_KEY` | APT, release hub | private key of an App installed only on `metaneutrons/release-hub`, with Actions write and Contents read |
+| `AUR_SSH_PRIVATE_KEY` | AUR | key registered with the AUR account; unused with `AUR_PUBLISHER=release-hub` |
 
 ### Variables
 
 | Name | Channel | Notes |
 |------|---------|-------|
 | `HOMEBREW_APP_CLIENT_ID` | Homebrew | client id of that App; not a secret |
-| `ARCHIVE_DISPATCH_CLIENT_ID` | APT | client id of that App; not a secret |
+| `ARCHIVE_DISPATCH_CLIENT_ID` | APT, release hub | client id of that App; not a secret |
 | `AUR_SSH_KNOWN_HOSTS` | AUR | output of `ssh-keyscan aur.archlinux.org` |
 
 `AUR_SSH_KNOWN_HOSTS` is pinned rather than trusted on first use, so the
