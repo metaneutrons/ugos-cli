@@ -148,6 +148,7 @@ jobs:
       # would be the worse place.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: tap-token
+        if: vars.HOMEBREW_PUBLISHER != 'release-hub'
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
@@ -160,6 +161,7 @@ jobs:
           permission-statuses: read
           permission-administration: read
       - name: Check the installation, not the caller's role
+        if: vars.HOMEBREW_PUBLISHER != 'release-hub'
         env:
           GH_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
@@ -176,6 +178,37 @@ jobs:
           # installation token and answered misleadingly.
           bot=$(gh api "users/metaneutrons-homebrew%5Bbot%5D" --jq '"\(.login) \(.id)"')
           echo "::notice::installation reaches $reached, bot $bot"
+      # Channels handed to metaneutrons/release-hub need no credential of their
+      # own here, only the right to knock.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: hub-token
+        if: vars.HOMEBREW_PUBLISHER == 'release-hub' || vars.AUR_PUBLISHER == 'release-hub'
+        with:
+          client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
+          owner: metaneutrons
+          repositories: release-hub
+          permission-actions: write
+      - name: The release hub is reachable and its workflows are active
+        if: steps.hub-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.hub-token.outputs.token }}
+          HOMEBREW_PUBLISHER: ${{ vars.HOMEBREW_PUBLISHER }}
+          AUR_PUBLISHER: ${{ vars.AUR_PUBLISHER }}
+        run: |
+          set -euo pipefail
+          reached=$(gh api installation/repositories --jq '[.repositories[].full_name] | sort | join(",")')
+          if [[ "$reached" != metaneutrons/release-hub ]]; then
+            echo "::error::UG7012 the installation reaches '$reached' instead of exactly metaneutrons/release-hub"
+            exit 1
+          fi
+          workflows=()
+          [[ "$HOMEBREW_PUBLISHER" != release-hub ]] || workflows+=(publish-homebrew.yml)
+          [[ "$AUR_PUBLISHER" != release-hub ]] || workflows+=(publish-aur.yml)
+          for workflow in "${workflows[@]}"; do
+            state=$(gh api "repos/metaneutrons/release-hub/actions/workflows/$workflow" --jq .state)
+            [[ "$state" == active ]] || { echo "::error::UG7013 $workflow is '$state'"; exit 1; }
+          done
       - name: Decide which package channels are configured
         id: channels
         env:
@@ -183,6 +216,7 @@ jobs:
           ARCHIVE_DISPATCH_PRIVATE_KEY: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           AUR_SSH_KNOWN_HOSTS: ${{ vars.AUR_SSH_KNOWN_HOSTS }}
+          AUR_PUBLISHER: ${{ vars.AUR_PUBLISHER }}
         run: |
           set -euo pipefail
           # A channel runs only when fully configured. Missing configuration
@@ -221,7 +255,12 @@ jobs:
           # because the exit status is echo's; a half-configured channel would
           # then carry on despite UG7020.
           apt=$(decide APT "${apt_names[@]}")
-          aur=$(decide AUR "${aur_names[@]}")
+          # The release hub holds the AUR key; proven above.
+          if [[ "$AUR_PUBLISHER" == release-hub ]]; then
+            aur=true
+          else
+            aur=$(decide AUR "${aur_names[@]}")
+          fi
           echo "apt=$apt" >> "$GITHUB_OUTPUT"
           echo "aur=$aur" >> "$GITHUB_OUTPUT"
       - name: Does the crate exist on crates.io yet?
@@ -913,7 +952,7 @@ jobs:
       contents: read
     env:
       VERSION: ${{ needs.metadata.outputs.version }}
-      ARCHIVE_REPO: metaneutrons/apt-archive
+      ARCHIVE_REPO: metaneutrons/release-hub
       ARCHIVE_DOMAIN: metaneutrons.cc
       ARCHIVE_PROJECT: ugos-cli
       DEB_PACKAGE: ugos-cli
@@ -932,7 +971,7 @@ jobs:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
           private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
           owner: metaneutrons
-          repositories: apt-archive
+          repositories: release-hub
           permission-actions: write
           permission-contents: read
 
@@ -1144,6 +1183,7 @@ jobs:
   update-homebrew:
     name: Update Homebrew Tap
     needs: [metadata, channel-preflight, stage]
+    if: vars.HOMEBREW_PUBLISHER != 'release-hub'
     runs-on: ubuntu-latest
     environment: release
     # The qualification in the tap runs brew audit, install and test on two
@@ -1373,8 +1413,6 @@ jobs:
     timeout-minutes: 20
     env:
       VERSION: ${{ needs.metadata.outputs.version }}
-      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-      AUR_SSH_KNOWN_HOSTS: ${{ vars.AUR_SSH_KNOWN_HOSTS }}
     steps:
       - name: Fetch PKGBUILD and .SRCINFO from the release
         env:
@@ -1435,7 +1473,14 @@ jobs:
             cmp "/tmp/from-archive/$binary" "/tmp/from-package/usr/bin/$binary"
           done
           echo "::notice::the built Arch package matches the release archive"
+      # With AUR_PUBLISHER=release-hub this job ends here: the package is
+      # proven to build before the release becomes latest, and request-hub has
+      # it published afterwards.
       - name: Push to the AUR
+        if: vars.AUR_PUBLISHER != 'release-hub'
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_SSH_KNOWN_HOSTS: ${{ vars.AUR_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           install -d -m 0700 "$RUNNER_TEMP/ssh"
@@ -1460,6 +1505,7 @@ jobs:
       # An accepted push says nothing about what the AUR serves. So the read is
       # public and anonymous, not through the same SSH access that wrote.
       - name: Fetch the AUR back and check it against the qualified files
+        if: vars.AUR_PUBLISHER != 'release-hub'
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/aur-readback"
@@ -1548,7 +1594,7 @@ jobs:
       always()
       && needs.metadata.outputs.is_prerelease == 'false'
       && needs.stage.result == 'success'
-      && needs.update-homebrew.result == 'success'
+      && needs.update-homebrew.result == (vars.HOMEBREW_PUBLISHER == 'release-hub' && 'skipped' || 'success')
       && needs.publish-aur.result != 'failure'
       && needs.publish-crates.result != 'failure'
       && needs.publish-aur.result != 'cancelled'
@@ -1571,3 +1617,89 @@ jobs:
             echo "::error::UG7110 $TAG is not promoted (prerelease=$pre latest=$latest)"
             exit 1; }
           echo "::notice::$TAG is now latest"
+
+  # Homebrew and AUR through metaneutrons/release-hub, each switched on by a
+  # repository variable: HOMEBREW_PUBLISHER or AUR_PUBLISHER = release-hub.
+  # After promote for the same reason as publish-apt: the hub accepts only a
+  # published stable release. A failure here rolls nothing back; the channel
+  # keeps its previous version until the request is repeated.
+  request-hub:
+    name: Ask the release hub for Homebrew and AUR
+    needs: [metadata, channel-preflight, promote]
+    if: >-
+      !cancelled()
+      && needs.promote.result == 'success'
+      && needs.metadata.outputs.is_prerelease == 'false'
+      && (vars.HOMEBREW_PUBLISHER == 'release-hub' || vars.AUR_PUBLISHER == 'release-hub')
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: hub-token
+        with:
+          client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
+          owner: metaneutrons
+          repositories: release-hub
+          permission-actions: write
+      - name: Ask for the formula
+        id: homebrew
+        if: vars.HOMEBREW_PUBLISHER == 'release-hub'
+        env:
+          GH_TOKEN: ${{ steps.hub-token.outputs.token }}
+        run: |
+          gh workflow run publish-homebrew.yml --repo metaneutrons/release-hub --ref main \
+            -f project=ugos-cli -f tag="$TAG"
+      - name: Ask for the AUR package
+        id: aur
+        if: ${{ !cancelled() && vars.AUR_PUBLISHER == 'release-hub' }}
+        env:
+          GH_TOKEN: ${{ steps.hub-token.outputs.token }}
+        run: |
+          gh workflow run publish-aur.yml --repo metaneutrons/release-hub --ref main \
+            -f project=ugos-cli -f tag="$TAG"
+      # An accepted request proves nothing; what the public channels serve does.
+      - name: Wait until the tap carries exactly this formula
+        if: ${{ !cancelled() && steps.homebrew.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern ugos-cli.rb --output "$RUNNER_TEMP/formula.rb"
+          deadline=$(( SECONDS + 4800 ))
+          until gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/metaneutrons/homebrew-tap/contents/Formula/ugos-cli.rb?ref=main" > "$RUNNER_TEMP/tap.rb" \
+              && cmp -s "$RUNNER_TEMP/tap.rb" "$RUNNER_TEMP/formula.rb"; do
+            if (( SECONDS > deadline )); then
+              echo "::error::UG7520 the tap does not carry $TAG; see publish-homebrew.yml in metaneutrons/release-hub"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "::notice::the tap carries exactly the attested formula of $TAG"
+      - name: Wait until the AUR serves exactly this package
+        if: ${{ !cancelled() && steps.aur.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern PKGBUILD --pattern ugos-cli.SRCINFO --dir "$RUNNER_TEMP/release"
+          deadline=$(( SECONDS + 1800 ))
+          until rm -rf "$RUNNER_TEMP/aur" \
+              && git clone --quiet --depth 1 https://aur.archlinux.org/ugos-cli-bin.git "$RUNNER_TEMP/aur" \
+              && cmp -s "$RUNNER_TEMP/aur/PKGBUILD" "$RUNNER_TEMP/release/PKGBUILD" \
+              && cmp -s "$RUNNER_TEMP/aur/.SRCINFO" "$RUNNER_TEMP/release/ugos-cli.SRCINFO"; do
+            if (( SECONDS > deadline )); then
+              echo "::error::UG7620 the AUR does not serve $TAG; see publish-aur.yml in metaneutrons/release-hub"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "::notice::the AUR serves exactly the attested package files of $TAG"

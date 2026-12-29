@@ -513,20 +513,35 @@ brew install metaneutrons/tap/ugos-cli
 
 ### Debian and Ubuntu
 
-Take the `.deb` for your architecture from the
-[latest release](https://github.com/metaneutrons/ugos-cli/releases/latest) and
-install it with apt, which resolves dependencies for a local file too:
+```bash
+curl -fsSL https://deb.metaneutrons.cc/metaneutrons-archive-keyring.pgp \
+  | sudo tee /usr/share/keyrings/metaneutrons-archive-keyring.pgp > /dev/null
+sudo tee /etc/apt/sources.list.d/metaneutrons.sources > /dev/null <<'EOF'
+Types: deb
+URIs: https://deb.metaneutrons.cc
+Suites: rolling
+Components: main
+Signed-By: /usr/share/keyrings/metaneutrons-archive-keyring.pgp
+EOF
+sudo apt update && sudo apt install ugos-cli
+```
+
+Without adding a source, take the `.deb` for your architecture from the
+[latest release](https://github.com/metaneutrons/ugos-cli/releases/latest):
 
 ```bash
 sudo apt install ./ugos-cli_<version>_amd64.deb
 ```
 
-An APT repository under `deb.metaneutrons.cc` is being prepared. It does not
-serve yet, so do not add it as a source.
-
 ### Arch Linux
 
-There is no AUR package yet. Use the Linux archive from the releases page.
+Install [`ugos-cli-bin`](https://aur.archlinux.org/packages/ugos-cli-bin) from
+the AUR, with an AUR helper or by hand:
+
+```bash
+git clone https://aur.archlinux.org/ugos-cli-bin.git
+cd ugos-cli-bin && makepkg -si
+```
 
 ### From GitHub Releases
 
