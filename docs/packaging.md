@@ -11,7 +11,7 @@ worked. Two of them are live today.
 | APT | signed repository under `deb.metaneutrons.cc` | waiting on a token | the archive verifies our attestation, we compare the published `.deb` against the release asset |
 | AUR | `ugos-cli-bin` | package does not exist | package built and compared against the release archive |
 
-The APT channel is served by `metaneutrons/apt-archive`, the central repository
+The APT channel is served by `metaneutrons/release-hub`, the central repository
 that renders and signs `deb.metaneutrons.cc`. This repository holds no signing
 key and no R2 write access: an R2 token can be scoped to a bucket but not to a
 prefix, so write access for one project would be write access to the whole
@@ -107,7 +107,7 @@ immediately before use which is revoked when the job ends.
 | Name | Channel | Notes |
 |------|---------|-------|
 | `HOMEBREW_APP_PRIVATE_KEY` | Homebrew | private key of an App installed only on `metaneutrons/homebrew-tap` |
-| `ARCHIVE_DISPATCH_PRIVATE_KEY` | APT | private key of an App installed only on `metaneutrons/apt-archive`, with Actions write and Contents read |
+| `ARCHIVE_DISPATCH_PRIVATE_KEY` | APT | private key of an App installed only on `metaneutrons/release-hub`, with Actions write and Contents read |
 | `AUR_SSH_PRIVATE_KEY` | AUR | key registered with the AUR account |
 
 ### Variables
@@ -146,4 +146,4 @@ tar czf - archives scripts | docker run --rm -i debian:bookworm-slim bash -c '
 ```
 
 Archive rendering and signing are not testable from here any more; they live in
-`metaneutrons/apt-archive` and are covered by its own contract suites.
+`metaneutrons/release-hub` and are covered by its own contract suites.

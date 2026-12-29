@@ -913,7 +913,7 @@ jobs:
       contents: read
     env:
       VERSION: ${{ needs.metadata.outputs.version }}
-      ARCHIVE_REPO: metaneutrons/apt-archive
+      ARCHIVE_REPO: metaneutrons/release-hub
       ARCHIVE_DOMAIN: metaneutrons.cc
       ARCHIVE_PROJECT: ugos-cli
       DEB_PACKAGE: ugos-cli
@@ -932,7 +932,7 @@ jobs:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
           private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
           owner: metaneutrons
-          repositories: apt-archive
+          repositories: release-hub
           permission-actions: write
           permission-contents: read
 
