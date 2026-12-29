@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/metaneutrons/ugos-cli/compare/v0.29.0...v0.29.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** update the Rust dependencies ([#182](https://github.com/metaneutrons/ugos-cli/issues/182)) ([950ba43](https://github.com/metaneutrons/ugos-cli/commit/950ba43d0f6352dbf5edc58b2d19a7d14a761407))
+
 ## [0.29.0](https://github.com/metaneutrons/ugos-cli/compare/v0.28.0...v0.29.0) (2026-12-11)
 
 
