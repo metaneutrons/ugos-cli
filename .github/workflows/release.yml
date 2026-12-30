@@ -146,7 +146,7 @@ jobs:
       # A token with explicit permission inputs. If the installation lacks one
       # of them, minting already fails; failing later, halfway through a write,
       # would be the worse place.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: tap-token
         if: vars.HOMEBREW_PUBLISHER != 'release-hub'
         with:
@@ -180,7 +180,7 @@ jobs:
           echo "::notice::installation reaches $reached, bot $bot"
       # Channels handed to metaneutrons/release-hub need no credential of their
       # own here, only the right to knock.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         if: vars.HOMEBREW_PUBLISHER == 'release-hub' || vars.AUR_PUBLISHER == 'release-hub'
         with:
@@ -965,7 +965,7 @@ jobs:
       # The token is minted immediately before use, for exactly one repository
       # and exactly two permissions, and falls away at the end of the job. A
       # stored PAT would be a long-lived master key.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: archive-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
@@ -1197,7 +1197,7 @@ jobs:
       VERSION: ${{ needs.metadata.outputs.version }}
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: tap-token
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
@@ -1339,7 +1339,7 @@ jobs:
       # was nothing to merge: that way the read-back has exactly one origin
       # instead of a fallback expression neither a reader nor a reviewer can
       # resolve.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: merge-token
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
@@ -1639,7 +1639,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
